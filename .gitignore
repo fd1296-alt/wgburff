@@ -30,3 +30,4 @@ imports/
 # OS/editor
 .DS_Store
 .vscode/
+*.swp
