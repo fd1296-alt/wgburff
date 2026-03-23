@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<section class="panel">
+  <h2>Nueva empresa</h2>
+  <form method="post" action="{{ url_for('add_empresa') }}" class="grid-form">
+    <label>Nombre
+      <input name="nombre" placeholder="ej: finpapel" required>
+    </label>
+    <button type="submit" style="align-self:flex-end;">Crear empresa</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Empresas registradas</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Clientes asignados</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in empresas %}
+        <tr>
+          <form method="post" action="{{ url_for('update_empresa', empresa_id=e.EmpresaID) }}">
+            <td>{{ e.EmpresaID }}</td>
+            <td><input name="nombre" value="{{ e.Nombre }}" required></td>
+            <td>
+              <span class="badge {% if e.total_clientes > 0 %}badge-ok{% else %}badge-muted{% endif %}">
+                {{ e.total_clientes }}
+              </span>
+            </td>
+            <td class="actions">
+              <button type="submit">Guardar</button>
+          </form>
+              <form method="post" action="{{ url_for('delete_empresa', empresa_id=e.EmpresaID) }}"
+                    onsubmit="return confirm('Eliminar empresa {{ e.Nombre }}? Solo se puede si no tiene clientes.');">
+                <button type="submit" class="danger" {% if e.total_clientes > 0 %}disabled title="Tiene {{e.total_clientes}} clientes"{% endif %}>
+                  Eliminar
+                </button>
+              </form>
+            </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

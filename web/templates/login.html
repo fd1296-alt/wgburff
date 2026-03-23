@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="login-shell">
+  <div class="login-card">
+    <div class="login-card-header">
+      <h2>Iniciar sesion</h2>
+      <p>Acceso al panel de administracion WireGuard</p>
+    </div>
+    <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}" class="login-form">
+      <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+      <label>Usuario
+        <input name="username" autocomplete="username" required>
+      </label>
+      <label>Clave
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit">Entrar</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

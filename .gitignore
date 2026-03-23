@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+
+# Virtual envs
+.venv/
+venv/
+web/.venv/
+
+# Environment and secrets
+.env
+*.env
+web/.env
+config.env
+privatekey
+pubkey
+privateKey.log
+
+# WireGuard sensitive configs
+wg0.conf
+
+# Runtime/generated artifacts
+backups/
+imports/
+*.bak
+
+# OS/editor
+.DS_Store
+.vscode/

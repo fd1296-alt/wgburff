@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+  <div class="panel-header">
+    <h2>Auditoria de nombres</h2>
+    <span class="badge {% if not host_conflicts and not ip_conflicts %}badge-ok{% else %}badge-warn{% endif %}">
+      {% if not host_conflicts and not ip_conflicts %}Sin conflictos cruzados{% else %}Conflictos detectados{% endif %}
+    </span>
+  </div>
+  <p class="muted">
+    Comparacion entre <strong>{{ hosts_path }}</strong> y <strong>{{ dnsmasq_path }}</strong>.
+  </p>
+  <p class="muted">
+    Politica activa: <strong>dnsmasq</strong> es la fuente principal para nombres VPN.
+  </p>
+  <p class="muted">Backups previos en: <strong>{{ backup_dir }}</strong></p>
+</section>
+
+<section class="cards audit-cards">
+  <article class="card">
+    <h3>Registros /etc/hosts</h3>
+    <p>{{ hosts_records|length }}</p>
+  </article>
+  <article class="card">
+    <h3>Registros dnsmasq</h3>
+    <p>{{ dnsmasq_records|length }}</p>
+  </article>
+  <article class="card">
+    <h3>Conflictos host → IP</h3>
+    <p>{{ host_conflicts|length }}</p>
+  </article>
+  <article class="card">
+    <h3>Conflictos IP → host</h3>
+    <p>{{ ip_conflicts|length }}</p>
+  </article>
+</section>
+
+<section class="panel">
+  <h2>Edicion controlada de archivos</h2>
+  <p class="muted">
+    Antes de cada guardado se crea un backup automatico. Para aplicar cambios debes marcar autorizacion y escribir AUTORIZO.
+  </p>
+</section>
+
+<section class="panel">
+  <h2>Editar /etc/hosts</h2>
+  <form method="post" action="{{ url_for('save_dns_file') }}" class="audit-edit-form" onsubmit="return confirm('Se guardara /etc/hosts con backup previo. Continuar?');">
+    <input type="hidden" name="target" value="hosts">
+    <label>Contenido actual
+      <textarea name="content" rows="14" spellcheck="false" required>{{ hosts_content }}</textarea>
+    </label>
+    <div class="audit-auth">
+      <label class="inline-check"><input type="checkbox" name="authorize" value="yes" required> Autorizo modificar /etc/hosts</label>
+      <label>Confirmacion
+        <input name="confirm_text" placeholder="Escribe AUTORIZO" required>
+      </label>
+      <button type="submit" class="secondary">Guardar /etc/hosts</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Editar archivo dnsmasq</h2>
+  <form method="post" action="{{ url_for('save_dns_file') }}" class="audit-edit-form" onsubmit="return confirm('Se guardara dnsmasq con backup previo. Continuar?');">
+    <input type="hidden" name="target" value="dnsmasq">
+    <label>Contenido actual
+      <textarea name="content" rows="14" spellcheck="false" required>{{ dnsmasq_content }}</textarea>
+    </label>
+    <div class="audit-auth">
+      <label class="inline-check"><input type="checkbox" name="authorize" value="yes" required> Autorizo modificar dnsmasq</label>
+      <label>Confirmacion
+        <input name="confirm_text" placeholder="Escribe AUTORIZO" required>
+      </label>
+      <button type="submit">Guardar dnsmasq</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Conflictos cruzados por host</h2>
+  {% if host_conflicts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Host</th>
+          <th>/etc/hosts</th>
+          <th>dnsmasq</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in host_conflicts %}
+        <tr>
+          <td><code>{{ c.host }}</code></td>
+          <td>{{ c.hosts_ips|join(', ') }}</td>
+          <td>{{ c.dnsmasq_ips|join(', ') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No hay hosts con IP distinta entre ambos archivos.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Conflictos cruzados por IP</h2>
+  {% if ip_conflicts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>IP</th>
+          <th>/etc/hosts</th>
+          <th>dnsmasq</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in ip_conflicts %}
+        <tr>
+          <td><code>{{ c.ip }}</code></td>
+          <td>{{ c.hosts_names|join(', ') }}</td>
+          <td>{{ c.dnsmasq_names|join(', ') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No hay IPs con host distinto entre ambos archivos.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Inconsistencias internas</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Archivo</th>
+          <th>Clave</th>
+          <th>Valores</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in host_internal %}
+        <tr>
+          <td>Host con varias IP</td>
+          <td>{{ c.source }}</td>
+          <td><code>{{ c.host }}</code></td>
+          <td>{{ c.ips|join(', ') }}</td>
+        </tr>
+        {% endfor %}
+        {% for c in ip_internal %}
+        <tr>
+          <td>IP con varios host</td>
+          <td>{{ c.source }}</td>
+          <td><code>{{ c.ip }}</code></td>
+          <td>{{ c.hosts|join(', ') }}</td>
+        </tr>
+        {% endfor %}
+        {% if not host_internal and not ip_internal %}
+        <tr>
+          <td colspan="4" class="muted">Sin inconsistencias internas detectadas.</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Advertencias de parseo</h2>
+  {% if warnings %}
+  <ul class="audit-list">
+    {% for w in warnings %}
+    <li>{{ w }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No hay advertencias.</p>
+  {% endif %}
+</section>
+{% endblock %}

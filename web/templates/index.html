@@ -1,0 +1,226 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="cards">
+  <article class="card">
+    <h3>Red VPN</h3>
+    <p>{{ wg_network }}</p>
+  </article>
+  <article class="card">
+    <h3>IPs usadas</h3>
+    <p>{{ used_hosts }}</p>
+  </article>
+  <article class="card">
+    <h3>IPs disponibles</h3>
+    <p>{{ available_hosts }}</p>
+  </article>
+  <article class="card">
+    <h3>Siguiente IP libre</h3>
+    <p>{{ next_free or 'Sin espacio' }}</p>
+  </article>
+</section>
+
+<section class="panel">
+  <h2>Agregar cliente</h2>
+  <form method="post" action="{{ url_for('add_client') }}" class="grid-form">
+    <label>Host
+      <input name="host" placeholder="ej: router-sede1-generico" required>
+    </label>
+    <label>IP (opcional)
+      <input name="ip" placeholder="si lo dejas vacio toma la siguiente libre">
+    </label>
+    <label>Empresa
+      <select name="empresa_id" required>
+        {% for e in empresas %}
+        <option value="{{ e.EmpresaID }}">{{ e.Nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Descripcion
+      <input name="desc" placeholder="notas del equipo">
+    </label>
+    <button type="submit">Crear cliente</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Clientes</h2>
+    <div class="search-box">
+      <input type="search" id="searchClients" placeholder="Buscar por nombre o IP…" autocomplete="off">
+      <span id="searchCount"></span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="clientsTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Host</th>
+          <th>IP</th>
+          <th>Empresa</th>
+          <th>Descripcion</th>
+          <th>Fecha</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clients %}
+        <tr>
+          <form method="post" action="{{ url_for('update_client', wgid=c.wgid) }}">
+            <td>{{ c.wgid }}</td>
+            <td><input name="host" value="{{ c.host }}" required></td>
+            <td><input name="ip" value="{{ c.ip }}" required></td>
+            <td>
+              <select name="empresa_id" required>
+                {% for e in empresas %}
+                <option value="{{ e.EmpresaID }}" {% if e.EmpresaID == c.EmpresaID %}selected{% endif %}>{{ e.Nombre }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input name="desc" value="{{ c.desc or '' }}"></td>
+            <td>{{ c.date }}</td>
+            <td class="actions">
+              <button type="submit">Guardar</button>
+          </form>
+                  <button type="button" class="secondary"
+                data-conf-url="{{ url_for('client_conf', wgid=c.wgid) }}"
+                data-host="{{ c.host }}"
+                onclick="showConf(this)">Ver Config</button>
+          <form method="post" action="{{ url_for('delete_client', wgid=c.wgid) }}" onsubmit="return confirm('Eliminar cliente {{ c.host }}?');">
+                <button type="submit" class="danger">Eliminar</button>
+              </form>
+            </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<!-- Modal config VPN -->
+<div id="confModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeConf()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="confModalTitle"></span>
+      <div style="display:flex;gap:8px">
+        <button onclick="saveConf()">Guardar</button>
+        <button class="secondary" onclick="copyConf()">Copiar</button>
+        <button class="secondary" onclick="downloadConf()">Descargar</button>
+        <button class="danger" onclick="closeConf()">Cerrar</button>
+      </div>
+    </div>
+    <div id="confStatus" class="conf-status" style="display:none"></div>
+    <textarea id="confContent" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<script>
+let _currentHost = '';
+let _currentConf = '';
+let _currentConfUrl = '';
+
+function showStatus(text, kind) {
+  const el = document.getElementById('confStatus');
+  el.textContent = text;
+  el.className = 'conf-status ' + (kind || 'info');
+  el.style.display = text ? 'block' : 'none';
+}
+
+async function showConf(btn) {
+  const url  = btn.dataset.confUrl;
+  _currentConfUrl = url;
+  _currentHost = btn.dataset.host;
+  document.getElementById('confModalTitle').textContent = _currentHost + '.conf';
+  document.getElementById('confContent').value = 'Cargando...';
+  showStatus('', 'info');
+  document.getElementById('confModal').style.display = 'flex';
+  const resp = await fetch(url);
+  _currentConf = await resp.text();
+  document.getElementById('confContent').value = _currentConf;
+}
+
+function closeConf() {
+  document.getElementById('confModal').style.display = 'none';
+  showStatus('', 'info');
+}
+
+function copyConf() {
+  _currentConf = document.getElementById('confContent').value;
+  navigator.clipboard.writeText(_currentConf).then(() => alert('Copiado al portapapeles'));
+}
+
+function downloadConf() {
+  _currentConf = document.getElementById('confContent').value;
+  const blob = new Blob([_currentConf], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = _currentHost + '.conf';
+  a.click();
+}
+
+async function saveConf() {
+  if (!_currentConfUrl) {
+    showStatus('No hay cliente seleccionado para guardar.', 'error');
+    return;
+  }
+
+  const content = document.getElementById('confContent').value;
+  showStatus('Validando configuracion...', 'info');
+
+  const body = new URLSearchParams({ content });
+  const resp = await fetch(_currentConfUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+    body,
+  });
+
+  let data = {};
+  try {
+    data = await resp.json();
+  } catch (_) {
+    showStatus('Respuesta invalida del servidor.', 'error');
+    return;
+  }
+
+  if (!resp.ok || !data.ok) {
+    const errs = Array.isArray(data.errors) ? data.errors.join('\n') : 'Configuracion invalida.';
+    showStatus(errs, 'error');
+    return;
+  }
+
+  _currentConf = content;
+  const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+  if (warnings.length) {
+    showStatus(
+      (data.message || 'Configuracion guardada.') +
+      (data.backup ? ` Backup: ${data.backup}` : '') +
+      '\n' + warnings.join('\n'),
+      'warn'
+    );
+    return;
+  }
+
+  showStatus((data.message || 'Configuracion guardada.') + (data.backup ? ` Backup: ${data.backup}` : ''), 'ok');
+}
+
+(function () {
+  const input = document.getElementById('searchClients');
+  const counter = document.getElementById('searchCount');
+  const rows = Array.from(document.querySelectorAll('#clientsTable tbody tr'));
+
+  function filter() {
+    const q = input.value.trim().toLowerCase();
+    let visible = 0;
+    rows.forEach(row => {
+      const host = row.querySelector('input[name="host"]')?.value.toLowerCase() || '';
+      const ip   = row.querySelector('input[name="ip"]')?.value.toLowerCase() || '';
+      const show = !q || host.includes(q) || ip.includes(q);
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    counter.textContent = q ? `${visible} de ${rows.length} resultados` : '';
+  }
+
+  input.addEventListener('input', filter);
+})();
+</script>
+{% endblock %}
